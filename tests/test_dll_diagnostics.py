@@ -26,7 +26,7 @@ def _make_plugin_dir(tmp_path, library_names):
     plugin_dir = tmp_path / "plugin" / "artifacts"
     plugin_dir.mkdir(parents=True)
     for name in library_names:
-        (plugin_dir / name).write_text("fake library")
+        (plugin_dir / name).write_text("fake library", encoding="utf-8")
     return plugin_dir
 
 
@@ -79,7 +79,7 @@ def test_find_shadowing_libraries_reports_earlier_same_named_file(monkeypatch, t
     plugin_dir = _make_plugin_dir(tmp_path, ["splog.dll"])
     decoy_dir = tmp_path / "anaconda3" / "Library" / "bin"
     decoy_dir.mkdir(parents=True)
-    (decoy_dir / "splog.dll").write_text("conflicting library")
+    (decoy_dir / "splog.dll").write_text("conflicting library", encoding="utf-8")
 
     set_search_path(monkeypatch, f"{decoy_dir}{os.pathsep}{plugin_dir}")
 
@@ -95,7 +95,7 @@ def test_find_shadowing_libraries_ignores_entries_after_plugin_dir(monkeypatch, 
     plugin_dir = _make_plugin_dir(tmp_path, ["splog.dll"])
     later_dir = tmp_path / "later"
     later_dir.mkdir()
-    (later_dir / "splog.dll").write_text("irrelevant, comes after")
+    (later_dir / "splog.dll").write_text("irrelevant, comes after", encoding="utf-8")
 
     set_search_path(monkeypatch, f"{plugin_dir}{os.pathsep}{later_dir}")
 
@@ -109,7 +109,7 @@ def test_find_shadowing_libraries_reports_versioned_so_file(monkeypatch, tmp_pat
     plugin_dir = _make_plugin_dir(tmp_path, ["libsplog.so.1.2.3"])
     decoy_dir = tmp_path / "conflicting_install"
     decoy_dir.mkdir()
-    (decoy_dir / "libsplog.so.1.2.3").write_text("conflicting library")
+    (decoy_dir / "libsplog.so.1.2.3").write_text("conflicting library", encoding="utf-8")
 
     set_search_path(monkeypatch, f"{decoy_dir}{os.pathsep}{plugin_dir}")
 
@@ -136,7 +136,7 @@ def test_load_diagnostics_collect_includes_shadowed_libraries_on_windows(
     plugin_dir = _make_plugin_dir(tmp_path, ["splog.dll"])
     decoy_dir = tmp_path / "anaconda3"
     decoy_dir.mkdir()
-    (decoy_dir / "splog.dll").write_text("conflicting library")
+    (decoy_dir / "splog.dll").write_text("conflicting library", encoding="utf-8")
 
     set_search_path(monkeypatch, f"{decoy_dir}{os.pathsep}{plugin_dir}")
 
@@ -167,7 +167,7 @@ def test_load_diagnostics_collect_includes_shadowed_libraries_on_posix(
     plugin_dir = _make_plugin_dir(tmp_path, ["splog.so"])
     decoy_dir = tmp_path / "conflicting_install"
     decoy_dir.mkdir()
-    (decoy_dir / "splog.so").write_text("conflicting library")
+    (decoy_dir / "splog.so").write_text("conflicting library", encoding="utf-8")
 
     set_search_path(monkeypatch, f"{decoy_dir}{os.pathsep}{plugin_dir}")
 

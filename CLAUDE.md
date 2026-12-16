@@ -67,6 +67,24 @@ intentionally, regenerate the snapshots with:
 
 Then verify the regenerated files look correct before committing them.
 
+## Text encoding: always UTF-8, never the system encoding
+
+Plugins run on Windows and Linux machines in any language, where the system encoding
+may not be UTF-8 (e.g. the cp1252 ANSI code page on a Portuguese Windows, or a non-UTF-8
+locale on Linux). Text in that encoding breaks wherever it is read back as UTF-8 (by Python,
+pybind11 or another machine), so set UTF-8 explicitly every time text is encoded or decoded:
+
+- **Python:** pass `encoding="utf-8"` to `open()`, `Path.read_text()`/`write_text()`
+  and `subprocess` calls run with `text=True`, whose default is the locale's encoding. Spell
+  out `"utf-8"` in `.encode()`/`.decode()` too, for consistency.
+  Ruff's `PLW1514` enforces this for `open()` and `Path.read_text()`/`write_text()`.
+- **Generated C++ (Windows):** use the wide Win32/CRT functions (`FormatMessageW`,
+  `LoadLibraryW`, `_wdupenv_s`, ...) and convert with `wstring_to_utf8`/`utf8_to_wstring`.
+  Never use the `A` variants: they return text in the ANSI code page.
+- **Strings that reach Python** (exception messages, return values) must be UTF-8:
+  pybind11 decodes `std::exception::what()` as UTF-8, so a non-UTF-8 message raises a
+  `UnicodeDecodeError` that replaces the real error.
+
 ## Pre-commit / linting
 
 ```bash

@@ -56,8 +56,8 @@ def test_plugin_id_conflict(simple_plugin, datadir) -> None:
     acme_lib = simple_plugin["path"] / f"artifacts/{acme_lib_name}"
     shared_lib_executable.rename(acme_lib)
 
-    new_content = yaml_file.read_text().replace("simple_plugin", "ACME")
-    yaml_file.write_text(new_content)
+    new_content = yaml_file.read_text(encoding="utf-8").replace("simple_plugin", "ACME")
+    yaml_file.write_text(new_content, encoding="utf-8")
 
     expected_msg = (
         'Error, the plugin_id inside plugin.yaml is "ACME" '
@@ -78,10 +78,10 @@ def testPluginInfoInvalidSchema(tmp_path: Path, mocker: MockerFixture) -> None:
             """
 
     invalid_yaml_file = tmp_path / "config.yaml"
-    invalid_yaml_file.write_text(invalid_yaml_content)
+    invalid_yaml_file.write_text(invalid_yaml_content, encoding="utf-8")
 
     mocker.patch.object(PluginInfo, "_check_if_shared_lib_exists", autospec=True)
-    mocker.patch.object(PluginInfo, "_get_plugin_id_from_dll", autospc=True, return_value="plugin")
+    mocker.patch.object(PluginInfo, "_get_plugin_id_from_dll", autospec=True, return_value="plugin")
 
     current_schema = dedent(
         """\

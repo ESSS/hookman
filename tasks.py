@@ -1,5 +1,6 @@
 import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -21,7 +22,7 @@ def build(ctx):
 @invoke.task
 def generate_build_files(ctx):
     """
-    Task to generate the files necessaries to compile the tests
+    Generate the files needed to compile the test plugins.
     """
 
     project_dir = Path(__file__).parent
@@ -42,7 +43,7 @@ def generate_build_files(ctx):
     # CMakeList.txt that includes all sub_directory with tests to be compiled
     root_cmake_list = directory_to_build_tests / "CMakeLists.txt"
     cmake_file_of_test_build_dir = [f"add_subdirectory({i.parent.name})\n" for i in hook_spec_paths]
-    root_cmake_list.write_text("".join(cmake_file_of_test_build_dir))
+    root_cmake_list.write_text("".join(cmake_file_of_test_build_dir), encoding="utf-8")
 
     # For each hook_specs, create a directory for the compilation and generate the files
     for project_hook_spec_path in hook_spec_paths:
@@ -65,7 +66,7 @@ def generate_build_files(ctx):
             plugin_dir_build = project_dir_for_build / f"plugin/{plugin_dir.name}"
             shutil.copytree(src=plugin_dir, dst=plugin_dir_build)
             (plugin_dir_build / "src/hook_specs.h").write_text(
-                hm_generator._hook_specs_header_content(plugin_name)
+                hm_generator._hook_specs_header_content(plugin_name), encoding="utf-8"
             )
 
         # Create the CMakeFile on root of the project to include others CMake files.
@@ -75,7 +76,7 @@ def generate_build_files(ctx):
         main_cmakelist_content += [
             f"add_subdirectory(plugin/{plugin.name}/src)\n" for plugin in plugins_dirs
         ]
-        main_cmakelist.write_text("".join(main_cmakelist_content))
+        main_cmakelist.write_text("".join(main_cmakelist_content), encoding="utf-8")
 
 
 @invoke.task
@@ -111,32 +112,27 @@ def compile_build_files(ctx):
 
     with ctx.cd(str(project_dir / "build/ninja")):
         if sys.platform == "win32":
-            paths = (
-                os.path.expandvars(
-                    r"${PROGRAMFILES(X86)}\Microsoft Visual Studio\2017\Community\VC\Auxiliary\Build\vcvarsall.bat"
-                ),
-                os.path.expandvars(
-                    r"${PROGRAMFILES(X86)}\Microsoft Visual Studio\2017\BuildTools\VC\Auxiliary\Build\vcvarsall.bat"
-                ),
-                os.path.expandvars(
-                    r"${PROGRAMFILES(X86)}\Microsoft Visual Studio\2017\Professional\VC\Auxiliary\Build\vcvarsall.bat"
-                ),
-                os.path.expandvars(
-                    r"${PROGRAMFILES(X86)}\Microsoft Visual Studio\2017\WDExpress\VC\Auxiliary\Build\vcvarsall.bat"
-                ),
-                # Path for vcvars on GithubAction
-                r"C:\Program Files (x86)\Microsoft Visual Studio\2019\Enterprise\VC\Auxiliary\Build\vcvars64.bat",
-                r"C:\Program Files (x86)\Microsoft Visual Studio\2019\BuildTools\VC\Auxiliary\Build\vcvars64.bat",
+            vswhere = os.path.expandvars(
+                r"${PROGRAMFILES(X86)}\Microsoft Visual Studio\Installer\vswhere.exe"
             )
-            for msvc_path in paths:
-                if os.path.isfile(msvc_path):
-                    break
-            else:
-                raise RuntimeError(
-                    "Couldn't find MSVC compiler in any of:\n{}".format("- " + "\n- ".join(paths))
-                )
+            vs_dir = subprocess.check_output(
+                [
+                    vswhere,
+                    "-latest",
+                    "-products",
+                    "*",
+                    "-requires",
+                    "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+                    "-property",
+                    "installationPath",
+                ],
+                text=True,
+            ).strip()
+            if not vs_dir:
+                raise RuntimeError("Couldn't find an MSVC compiler with vswhere")
+            msvc_path = os.path.join(vs_dir, r"VC\Auxiliary\Build\vcvars64.bat")
 
-            call_cmd = f'call "{msvc_path}" amd64'
+            call_cmd = f'call "{msvc_path}"'
             ctx.run(command=call_cmd + "&" + call_cmake + "&&" + call_ninja + "&&" + call_install)
 
         else:

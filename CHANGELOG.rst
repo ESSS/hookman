@@ -24,8 +24,11 @@ UNRELEASED
   when no load was attempted (e.g. the shared library was never found); otherwise call
   ``LoadDiagnostics.collect()`` to build one, inspect its fields directly, or use
   ``str(diagnostics)`` for the same rendered block as before. The generated C++
-  ``HookCaller::load_impls_from_library`` raises the same information on Windows, and
-  reports ``dlerror()`` plus ``LD_LIBRARY_PATH`` on Linux.
+  ``HookCaller::load_impls_from_library`` raises the same information on Windows (as
+  UTF-8, whatever the system language), and reports ``dlerror()`` plus
+  ``LD_LIBRARY_PATH`` on Linux.
+- ``HookManGenerator`` now always writes and reads the generated plugin files as UTF-8, so
+  non-ASCII captions and author names no longer depend on the system encoding.
 
 0.8.0 (2025-08-18)
 ==================

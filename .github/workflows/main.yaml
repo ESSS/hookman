@@ -29,6 +29,7 @@ jobs:
         pip install tox codecov pybind11[global]
 
     - name: Run tests
-      run: |
-        tox -e py
-        codecov -t  ${{secrets.CODECOV_TOKEN}} -X gcov -f coverage.xml
+      run: tox -e py
+
+    - name: Upload coverage
+      run: codecov -t  ${{secrets.CODECOV_TOKEN}} -X gcov -f coverage.xml

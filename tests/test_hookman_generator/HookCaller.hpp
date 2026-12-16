@@ -71,10 +71,13 @@ public:
         auto handle = this->load_dll(w_filename);
         if (handle == NULL) {
             DWORD error_code = GetLastError();
-            char error_buf[512] = {};
-            FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, error_code, 0, error_buf, sizeof(error_buf), nullptr);
-            std::string error_msg(error_buf);
-            while (!error_msg.empty() && (error_msg.back() <= ' ')) { error_msg.pop_back(); }
+            wchar_t* error_buf = nullptr;
+            DWORD error_len = FormatMessageW(
+                FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS | FORMAT_MESSAGE_ALLOCATE_BUFFER,
+                nullptr, error_code, 0, reinterpret_cast<LPWSTR>(&error_buf), 0, nullptr);
+            std::string error_msg = error_len ? wstring_to_utf8(std::wstring(error_buf, error_len)) : std::string();
+            LocalFree(error_buf);
+            while (!error_msg.empty() && (static_cast<unsigned char>(error_msg.back()) <= ' ')) { error_msg.pop_back(); }
             std::string diagnostics = format_load_diagnostics(w_filename);
             throw std::runtime_error("Error loading library " + utf8_filename + ": " + error_msg + " (code " + std::to_string(error_code) + ")\n\n" + diagnostics);
         }

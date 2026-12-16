@@ -52,7 +52,7 @@ def test_load_shared_lib_raises_shared_library_load_error_for_corrupt_file(tmp_p
 
     lib_name = "my_plugin.dll" if sys.platform == "win32" else "libmy_plugin.so"
     corrupt_lib = tmp_path / lib_name
-    corrupt_lib.write_text("not a real shared library")
+    corrupt_lib.write_text("not a real shared library", encoding="utf-8")
 
     with pytest.raises(SharedLibraryLoadError) as exc_info, load_shared_lib(str(corrupt_lib)):
         pass  # pragma: no cover

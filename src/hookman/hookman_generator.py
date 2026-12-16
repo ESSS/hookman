@@ -169,16 +169,19 @@ class HookManGenerator:
                     - CMakeLists.txt
 
         :param extra_includes:
-            Extras include to be added on {plugin_id}.cpp as "default", as an example is the includes for a SDK.
+            Extra #include lines for {plugin_id}.cpp, e.g. an SDK's headers.
 
         :param requirements:
-            The requirements needed to create the plugin template.
+            Entries for the "requirements" section of the generated plugin.yaml.
 
         :param extra_body_lines:
-            Extras lines to be added on {plugin_id}.cpp on the body, used for default implementations of hooks
+            Extra lines for the body of {plugin_id}.cpp, used for default implementations of hooks.
 
         :param exclude_hooks:
             List of hooks, that will not be inserted on the {plugin_id}.cpp
+
+        :param extras:
+            Entries for the "extras" section of the generated plugin.yaml.
         """
         if not plugin_id.isidentifier():
             raise HookmanError("The shared library name must be a valid identifier.")
@@ -201,26 +204,32 @@ class HookManGenerator:
         exclude_hooks = self._validate_parameter("exclude_hooks", exclude_hooks)
 
         Path(plugin_folder / "compile.py").write_text(
-            self._compile_shared_lib_python_script_content(plugin_id)
+            self._compile_shared_lib_python_script_content(plugin_id), encoding="utf-8"
         )
         Path(plugin_folder / "CMakeLists.txt").write_text(
-            self._plugin_cmake_file_content(plugin_id)
+            self._plugin_cmake_file_content(plugin_id), encoding="utf-8"
         )
         Path(assets_folder / "plugin.yaml").write_text(
             self._plugin_config_file_content(
                 caption, plugin_id, author_email, author_name, extras, requirements
-            )
+            ),
+            encoding="utf-8",
         )
         Path(assets_folder / "README.md").write_text(
-            self._readme_content(caption, author_email, author_name)
+            self._readme_content(caption, author_email, author_name), encoding="utf-8"
         )
-        Path(assets_folder / "CHANGELOG.rst").write_text(self._changelog_content(caption))
-        Path(source_folder / "hook_specs.h").write_text(self._hook_specs_header_content(plugin_id))
+        Path(assets_folder / "CHANGELOG.rst").write_text(
+            self._changelog_content(caption), encoding="utf-8"
+        )
+        Path(source_folder / "hook_specs.h").write_text(
+            self._hook_specs_header_content(plugin_id), encoding="utf-8"
+        )
         Path(source_folder / f"{plugin_id}.cpp").write_text(
-            self._plugin_source_content(extra_includes, extra_body_lines, exclude_hooks)
+            self._plugin_source_content(extra_includes, extra_body_lines, exclude_hooks),
+            encoding="utf-8",
         )
         Path(source_folder / "CMakeLists.txt").write_text(
-            self._plugin_src_cmake_file_content(plugin_id)
+            self._plugin_src_cmake_file_content(plugin_id), encoding="utf-8"
         )
 
     def _validate_parameter(self, parameter_name: str, parameter_value: Any) -> list[str]:
@@ -250,23 +259,24 @@ class HookManGenerator:
         """
         source_folder = Path(dst_path) / plugin_id / "src"
         source_folder.mkdir(parents=True, exist_ok=True)
-        Path(source_folder / "hook_specs.h").write_text(self._hook_specs_header_content(plugin_id))
+        Path(source_folder / "hook_specs.h").write_text(
+            self._hook_specs_header_content(plugin_id), encoding="utf-8"
+        )
 
     def generate_project_files(self, dst_path: Path | str) -> None:
         """
-        Generate the following files on the dst_path:
-        - HookCaller.hpp
-        - HookCallerPython.cpp
+        Generate `cpp/HookCaller.hpp` on the dst_path, plus `binding/HookCallerPython.cpp` when
+        the specs define a pyd, and their CMakeLists.txt files.
         """
         dst_path = Path(dst_path)
         hook_caller_hpp = dst_path / "cpp/HookCaller.hpp"
         hook_caller_hpp.parent.mkdir(exist_ok=True, parents=True)
-        hook_caller_hpp.write_text(self._hook_caller_hpp_content())
+        hook_caller_hpp.write_text(self._hook_caller_hpp_content(), encoding="utf-8")
 
         if self.pyd_name:
             hook_caller_python = dst_path / "binding/HookCallerPython.cpp"
             hook_caller_python.parent.mkdir(exist_ok=True, parents=True)
-            hook_caller_python.write_text(self._hook_caller_python_content())
+            hook_caller_python.write_text(self._hook_caller_python_content(), encoding="utf-8")
 
         self._generate_cmake_files(dst_path)
 
@@ -283,20 +293,19 @@ class HookManGenerator:
         Creates a .hmplugin file using the name provided on package_name argument.
         The file `.hmplugin` will be created with the content from the folder assets and artifacts.
 
-        In order to successfully creates a plugin, at least the following files should be present:
-            - plugin.yml
-            - shared library (.ddl or .so)
-            - readme.md
-            - changelog.rst
+        To create a plugin, at least the following files must be present:
+            - plugin.yaml
+            - shared library (.dll or .so)
+            - README.md
+            - CHANGELOG.rst
 
-        Per default, the package will be created inside the folder plugin_dir, however it's possible
-        to give another path filling the dst argument
+        By default the package is created inside plugin_dir; pass dst_path to create it elsewhere.
 
         :param Dict[str,str] extras_defaults:
             (key, value) entries to be added to "extras" if not defined by the original input yaml.
 
         :param requirements:
-            The requirements necessary to generate the plugin.
+            Entries that replace the "requirements" section of the packaged plugin.yaml.
 
         :param Optional[str] package_name_suffix:
             If not `None` this string is inserted after the plugin version in the filename.
@@ -315,7 +324,7 @@ class HookManGenerator:
         self._validate_plugin_config_file(assets_dir / "plugin.yaml")
         plugin_info = PluginInfo(assets_dir / "plugin.yaml", hooks_available=None)
 
-        contents = (assets_dir / "plugin.yaml").read_text()
+        contents = (assets_dir / "plugin.yaml").read_text(encoding="utf-8")
         if extras_defaults is not None:
             contents_dict = strictyaml.load(contents, PLUGIN_CONFIG_SCHEMA)
             extras = dict(extras_defaults)
@@ -366,8 +375,8 @@ class HookManGenerator:
             - An "artifacts" folder should be present
 
             - The assets folder needs to contain:
-                - Readme.md
-                - changelog.rst
+                - README.md
+                - CHANGELOG.rst
                 - plugin.yaml
 
             - The artifacts folder need to contain:
@@ -607,7 +616,7 @@ class HookManGenerator:
         from textwrap import dedent
 
         hook_caller_hpp = Path(dst_path / "cpp" / "CMakeLists.txt")
-        with open(hook_caller_hpp, mode="w") as file:
+        with open(hook_caller_hpp, mode="w", encoding="utf-8") as file:
             file.writelines(
                 dedent(
                     f"""\
@@ -619,7 +628,7 @@ class HookManGenerator:
 
         if self.pyd_name:
             hook_caller_python = Path(dst_path / "binding" / "CMakeLists.txt")
-            with open(hook_caller_python, mode="w") as file:
+            with open(hook_caller_python, mode="w", encoding="utf-8") as file:
                 file.writelines(
                     dedent(
                         f"""\
@@ -830,13 +839,13 @@ def _generate_load_function(hooks: list[Hook]) -> list[str]:
 
 
 def _generate_windows_body(hooks: list[Hook]) -> list[str]:
-    """Generate Windows specific functions.
-
-    At the moment it implements load_impls_from_library, class destructor, and an utility function
-    to convert from utf8 to wide-strings so we can use the wide family of windows
-    functions that accept unicode.
     """
-    # generate destructor to free the library handles opened by load_from_library()
+    Generate the Windows-specific members of `HookCaller`.
+
+    Only the wide (`W`) Win32 functions are used, with their text converted to UTF-8 before it
+    reaches Python: the ANSI variants return text in the system code page.
+    """
+    # Generate the destructor, freeing the handles opened by load_impls_from_library().
     result = [
         "public:",
         "    ~HookCaller() {",
@@ -853,10 +862,13 @@ def _generate_windows_body(hooks: list[Hook]) -> list[str]:
         "        auto handle = this->load_dll(w_filename);",
         "        if (handle == NULL) {",
         "            DWORD error_code = GetLastError();",
-        "            char error_buf[512] = {};",
-        "            FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, error_code, 0, error_buf, sizeof(error_buf), nullptr);",
-        "            std::string error_msg(error_buf);",
-        "            while (!error_msg.empty() && (error_msg.back() <= ' ')) { error_msg.pop_back(); }",
+        "            wchar_t* error_buf = nullptr;",
+        "            DWORD error_len = FormatMessageW(",
+        "                FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS | FORMAT_MESSAGE_ALLOCATE_BUFFER,",
+        "                nullptr, error_code, 0, reinterpret_cast<LPWSTR>(&error_buf), 0, nullptr);",
+        "            std::string error_msg = error_len ? wstring_to_utf8(std::wstring(error_buf, error_len)) : std::string();",
+        "            LocalFree(error_buf);",
+        "            while (!error_msg.empty() && (static_cast<unsigned char>(error_msg.back()) <= ' ')) { error_msg.pop_back(); }",
         "            std::string diagnostics = format_load_diagnostics(w_filename);",
         '            throw std::runtime_error("Error loading library " + utf8_filename + ": " + error_msg + " (code " + std::to_string(error_code) + ")\\n\\n" + diagnostics);',
         "        }",
@@ -1066,7 +1078,7 @@ def _generate_linux_body(hooks: list[Hook]) -> list[str]:
     At the moment it implements load_impls_from_library and the class destructor
     to cleanup handles.
     """
-    # generate destructor to free the library handles opened by load_from_library()
+    # Generate the destructor, freeing the handles opened by load_impls_from_library().
     result = [
         "private:",
         "    std::vector<void*> handles;",

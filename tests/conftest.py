@@ -48,7 +48,7 @@ def simple_plugin_dll(datadir, plugins_folder):
 
     from shutil import copytree
 
-    copytree(src=plugins_folder / "simple_plugin/artifacts", dst=plugin_dir)
+    copytree(src=plugins_folder / "simple_plugin-1.0.0/artifacts", dst=plugin_dir)
 
     return plugin_dir / "simple_plugin.dll"
 

@@ -97,7 +97,7 @@ def test_package_plugin(datadir, mock_plugin_id_from_dll) -> None:
     prefix, ext = ("", ".dll") if sys.platform.startswith("win") else ("lib", ".so")
     lib = datadir / "my_plugin" / "artifacts" / f"{prefix}my_plugin{ext}"
     lib.parent.mkdir()
-    lib.write_text("")
+    lib.write_text("", encoding="utf-8")
 
     result = runner.invoke(
         __main__.cli,

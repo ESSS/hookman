@@ -1,6 +1,8 @@
 # mypy: allow-untyped-defs
+import ctypes
 import dataclasses
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -139,12 +141,13 @@ def _make_broken_plugin_dir(root: Path) -> Path:
     broken_plugin_dir = root / "broken_plugin-1.0.0"
     (broken_plugin_dir / "assets").mkdir(parents=True)
     (broken_plugin_dir / "assets" / "plugin.yaml").write_text(
-        "caption: 'Broken Plugin'\nversion: '1.0.0'\nauthor: 'a'\nemail: 'a@a.com'\nid: 'broken_plugin'\n"
+        "caption: 'Broken Plugin'\nversion: '1.0.0'\nauthor: 'a'\nemail: 'a@a.com'\nid: 'broken_plugin'\n",
+        encoding="utf-8",
     )
     artifacts_dir = broken_plugin_dir / "artifacts"
     artifacts_dir.mkdir()
     lib_name = "broken_plugin.dll" if sys.platform == "win32" else "libbroken_plugin.so"
-    (artifacts_dir / lib_name).write_text("not a real shared library")
+    (artifacts_dir / lib_name).write_text("not a real shared library", encoding="utf-8")
     return broken_plugin_dir
 
 
@@ -190,7 +193,8 @@ def _make_missing_dll_plugin_dir(root: Path) -> Path:
     plugin_dir = root / "missing_dll_plugin-1.0.0"
     (plugin_dir / "assets").mkdir(parents=True)
     (plugin_dir / "assets" / "plugin.yaml").write_text(
-        "caption: 'Missing DLL Plugin'\nversion: '1.0.0'\nauthor: 'a'\nemail: 'a@a.com'\nid: 'missing_dll_plugin'\n"
+        "caption: 'Missing DLL Plugin'\nversion: '1.0.0'\nauthor: 'a'\nemail: 'a@a.com'\nid: 'missing_dll_plugin'\n",
+        encoding="utf-8",
     )
     (plugin_dir / "artifacts").mkdir()
     return plugin_dir
@@ -229,6 +233,51 @@ def test_get_plugins_available_and_failures_ignored_plugin_excluded_from_failure
     assert failures == []
 
 
+@pytest.fixture
+def portuguese_system_messages() -> Iterator[str]:
+    """
+    Switch the thread's UI language to pt-BR, so Windows system messages contain non-ASCII
+    characters even on an English Windows.
+
+    Yields the pt-BR message of error 193 (ERROR_BAD_EXE_FORMAT), raised for a corrupt DLL.
+    """
+    kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]  # Windows-only.
+    buf = ctypes.create_unicode_buffer(512)
+    pt_br = 0x0416
+    flags = 0x1000 | 0x200  # FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS
+    if kernel32.FormatMessageW(flags, None, 193, pt_br, buf, 512, None) == 0:
+        pytest.skip("Portuguese system messages are not installed")
+    previous = kernel32.GetThreadUILanguage()
+    kernel32.SetThreadUILanguage(pt_br)
+    try:
+        yield buf.value.strip()
+    finally:
+        kernel32.SetThreadUILanguage(previous)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows-only load path")
+def test_load_error_message_is_utf8(tmp_path: Path, portuguese_system_messages: str) -> None:
+    """
+    The error raised by the generated load_impls_from_library carries the localized system
+    message as UTF-8.
+    """
+    # Only importable once the autouse fixture puts build/artifacts on sys.path.
+    import _simple
+
+    lib_dir = tmp_path / "plugins_ação"
+    lib_dir.mkdir()
+    corrupt_lib = lib_dir / "broken_plugin.dll"
+    corrupt_lib.write_text("not a real shared library", encoding="utf-8")
+
+    with pytest.raises(RuntimeError) as exc_info:
+        _simple.HookCaller().load_impls_from_library(str(corrupt_lib), "broken_plugin")
+
+    message = str(exc_info.value)
+    assert message.startswith(f"Error loading library {corrupt_lib}: ")
+    assert portuguese_system_messages in message
+    assert "PATH" in message
+
+
 def test_plugins_available_ignore_trash(datadir, simple_plugin, simple_plugin_2) -> None:
     plugin_dirs = [simple_plugin["path"], simple_plugin_2["path"]]
     hm = HookMan(specs=simple_plugin["specs"], plugin_dirs=plugin_dirs)
@@ -265,11 +314,11 @@ def test_try_clean_cache_ignore_os_errors(datadir, simple_plugin, monkeypatch) -
     # With the folder not busy it can be removed.
     hm._try_clear_trash(plugin_dir)
     assert not trash_item_dir.exists()
-    # Clear trash do not raise if some file is in use, will will not be able to delete a file
-    # is use.
+    # Clearing the trash does not raise when a file in it is still open (Windows cannot
+    # delete it).
     some_trash_file = trash_folder / "some_trash_file"
-    some_trash_file.write_text("foobar")
-    with some_trash_file.open("w"):
+    some_trash_file.write_text("foobar", encoding="utf-8")
+    with some_trash_file.open("w", encoding="utf-8"):
         hm._try_clear_trash(plugin_dir)
     # File not in use is deleted.
     assert some_trash_file.exists() is win

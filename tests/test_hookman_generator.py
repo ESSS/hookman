@@ -2,20 +2,22 @@
 from pathlib import Path
 
 import pytest
+import strictyaml
 
 from hookman.hookman_generator import HookManGenerator
+from hookman.plugin_config import PLUGIN_CONFIG_SCHEMA
 
 
 def test_hook_man_generator(datadir, file_regression) -> None:
     # Pass a folder
-    with pytest.raises(FileNotFoundError, match="File not found: *"):
+    with pytest.raises(FileNotFoundError, match="File not found: "):
         HookManGenerator(hook_spec_file_path=datadir)
 
     # Pass a invalid hook_spec_file (without specs)
     Path(datadir / "invalid_spec.py").touch()
     with pytest.raises(
         RuntimeError,
-        match="Invalid module <module 'hook_specs' .*invalid_spec.py'>, 'specs' variable not defined.",
+        match=r"Invalid module <module 'hook_specs' .*invalid_spec\.py'>, 'specs' variable not defined\.",
     ):
         HookManGenerator(hook_spec_file_path=Path(datadir / "invalid_spec.py"))
 
@@ -23,10 +25,12 @@ def test_hook_man_generator(datadir, file_regression) -> None:
     hg.generate_project_files(dst_path=datadir)
 
     file_regression.check(
-        (datadir / "cpp" / "HookCaller.hpp").read_text(), basename="HookCaller", extension=".hpp"
+        (datadir / "cpp" / "HookCaller.hpp").read_text(encoding="utf-8"),
+        basename="HookCaller",
+        extension=".hpp",
     )
     file_regression.check(
-        (datadir / "binding" / "HookCallerPython.cpp").read_text(),
+        (datadir / "binding" / "HookCallerPython.cpp").read_text(encoding="utf-8"),
         basename="HookCallerPython",
         extension=".cpp",
     )
@@ -38,7 +42,9 @@ def test_hook_man_generator_no_pyd(datadir, file_regression) -> None:
 
     obtained_hook_caller_file = datadir / "cpp" / "HookCaller.hpp"
     file_regression.check(
-        obtained_hook_caller_file.read_text(), basename="HookCallerNoPyd", extension=".hpp"
+        obtained_hook_caller_file.read_text(encoding="utf-8"),
+        basename="HookCallerNoPyd",
+        extension=".hpp",
     )
     assert not (datadir / "binding").is_dir()
 
@@ -57,41 +63,81 @@ def test_generate_plugin_template(datadir, file_regression) -> None:
 
     obtained_hook_specs_file = datadir / "test_generate_plugin_template/acme/src/hook_specs.h"
     file_regression.check(
-        obtained_hook_specs_file.read_text(), basename="generate_hook_specs", extension=".h"
+        obtained_hook_specs_file.read_text(encoding="utf-8"),
+        basename="generate_hook_specs",
+        extension=".h",
     )
 
     obtained_plugin_yaml = datadir / "test_generate_plugin_template/acme/assets/plugin.yaml"
     file_regression.check(
-        obtained_plugin_yaml.read_text(), basename="generate_plugin", extension=".yaml"
+        obtained_plugin_yaml.read_text(encoding="utf-8"),
+        basename="generate_plugin",
+        extension=".yaml",
     )
 
     obtained_plugin_file = datadir / "test_generate_plugin_template/acme/src/acme.cpp"
     file_regression.check(
-        obtained_plugin_file.read_text(), basename="generate_plugin", extension=".cpp"
+        obtained_plugin_file.read_text(encoding="utf-8"),
+        basename="generate_plugin",
+        extension=".cpp",
     )
 
     obtained_readme = datadir / "test_generate_plugin_template/acme/assets/README.md"
-    file_regression.check(obtained_readme.read_text(), basename="generate_README", extension=".md")
+    file_regression.check(
+        obtained_readme.read_text(encoding="utf-8"), basename="generate_README", extension=".md"
+    )
 
     obtained_changelog = datadir / "test_generate_plugin_template/acme/assets/CHANGELOG.rst"
     file_regression.check(
-        obtained_changelog.read_text(), basename="generate_CHANGELOG", extension=".rst"
+        obtained_changelog.read_text(encoding="utf-8"),
+        basename="generate_CHANGELOG",
+        extension=".rst",
     )
 
     obtained_cmake_list = datadir / "test_generate_plugin_template/acme/CMakeLists.txt"
     file_regression.check(
-        obtained_cmake_list.read_text(), basename="generate_CMakeLists", extension=".txt"
+        obtained_cmake_list.read_text(encoding="utf-8"),
+        basename="generate_CMakeLists",
+        extension=".txt",
     )
 
     obtained_cmake_list_src = datadir / "test_generate_plugin_template/acme/src/CMakeLists.txt"
     file_regression.check(
-        obtained_cmake_list_src.read_text(), basename="generate_src_CMakeLists", extension=".txt"
+        obtained_cmake_list_src.read_text(encoding="utf-8"),
+        basename="generate_src_CMakeLists",
+        extension=".txt",
     )
 
     obtained_compile_script = datadir / "test_generate_plugin_template/acme/compile.py"
     file_regression.check(
-        obtained_compile_script.read_text(), basename="generate_compile", extension=".py"
+        obtained_compile_script.read_text(encoding="utf-8"),
+        basename="generate_compile",
+        extension=".py",
     )
+
+
+def test_generate_plugin_template_keeps_non_ascii_text(datadir: Path, tmp_path: Path) -> None:
+    """
+    The generated plugin files are written as UTF-8 whatever the system encoding, so
+    non-ASCII captions and author names read back intact.
+    """
+    hg = HookManGenerator(hook_spec_file_path=Path(datadir / "hook_specs.py"))
+    hg.generate_plugin_template(
+        caption="Ação",
+        plugin_id="acme",
+        author_name="João",
+        author_email="joao@acme.com",
+        dst_path=tmp_path,
+    )
+
+    assets_dir = tmp_path / "acme/assets"
+    config = strictyaml.load(
+        (assets_dir / "plugin.yaml").read_text(encoding="utf-8"), PLUGIN_CONFIG_SCHEMA
+    )
+    assert config["caption"] == "Ação"
+    assert config["author"] == "João"
+    assert "João" in (assets_dir / "README.md").read_text(encoding="utf-8")
+    assert "Ação" in (assets_dir / "CHANGELOG.rst").read_text(encoding="utf-8")
 
 
 def test_generate_plugin_template_source_content_with_extra_includes(
@@ -113,7 +159,7 @@ def test_generate_plugin_template_source_content_with_extra_includes(
         datadir / "test_generate_plugin_template_with_extra_include/acme/src/acme.cpp"
     )
     file_regression.check(
-        obtained_plugin_file.read_text(),
+        obtained_plugin_file.read_text(encoding="utf-8"),
         basename="plugin_file_with_extra_includes",
         extension=".cpp",
     )
@@ -142,7 +188,9 @@ def test_generate_plugin_template_source_content_with_default_impls(
         / "test_generate_plugin_template_source_content_with_default_impls/acme/src/acme.cpp"
     )
     file_regression.check(
-        obtained_plugin_file.read_text(), basename="plugin_file_with_default_impl", extension=".cpp"
+        obtained_plugin_file.read_text(encoding="utf-8"),
+        basename="plugin_file_with_default_impl",
+        extension=".cpp",
     )
 
 
@@ -164,13 +212,17 @@ def test_generate_hook_specs_header(datadir, file_regression) -> None:
 
     obtained_hook_specs_file = plugin_dir / "acme/src/hook_specs.h"
     file_regression.check(
-        obtained_hook_specs_file.read_text(), basename="generate_hook_specs_header1", extension=".h"
+        obtained_hook_specs_file.read_text(encoding="utf-8"),
+        basename="generate_hook_specs_header1",
+        extension=".h",
     )
 
     hg = HookManGenerator(hook_spec_file_path=Path(datadir / "hook_specs_2.py"))
     hg.generate_hook_specs_header(plugin_id="acme", dst_path=plugin_dir)
     file_regression.check(
-        obtained_hook_specs_file.read_text(), basename="generate_hook_specs_header2", extension=".h"
+        obtained_hook_specs_file.read_text(encoding="utf-8"),
+        basename="generate_hook_specs_header2",
+        extension=".h",
     )
 
 
@@ -217,7 +269,8 @@ def test_generate_plugin_package(
         caption="acme",
         plugin_id="acme",
         author_email="acme1",
-        author_name="acme2",
+        # Non-ASCII, so packaging must read and write plugin.yaml as UTF-8.
+        author_name="João",
         dst_path=Path(tmpdir),
         extras={"key": "override", "key2": "value2"},
     )
@@ -250,7 +303,9 @@ def test_generate_plugin_package(
 
     from hookman.plugin_config import PluginInfo
 
-    version = PluginInfo(Path(tmpdir / "acme/assets/plugin.yaml"), None).version.base_version
+    plugin_info = PluginInfo(Path(tmpdir / "acme/assets/plugin.yaml"), None)
+    assert plugin_info.author == "João"
+    version = plugin_info.version.base_version
 
     base_plugin_name_components = [plugin_id, version]
     if package_name_extra is not None:
@@ -281,7 +336,7 @@ def test_generate_plugin_package(
 
     assert contents == dedent(
         """\
-    author: acme2
+    author: João
     caption: acme
     email: acme1
     id: acme
@@ -338,10 +393,10 @@ def test_generate_plugin_package_with_missing_folders(acme_hook_specs_file, tmpd
 
     lib_name = "test.dll" if sys.platform == "win32" else "libtest.so"
     shared_library_file = artifacts_dir / lib_name
-    shared_library_file.write_text("")
+    shared_library_file.write_text("", encoding="utf-8")
 
     # -- Without Config file
-    with pytest.raises(FileNotFoundError, match="Unable to locate the file plugin.yaml in"):
+    with pytest.raises(FileNotFoundError, match=r"Unable to locate the file plugin\.yaml in"):
         hg.generate_plugin_package(package_name="acme", plugin_dir=plugin_dir)
 
     config_file = asset_dir / "plugin.yaml"
@@ -354,23 +409,24 @@ def test_generate_plugin_package_with_missing_folders(acme_hook_specs_file, tmpd
             email: 'acme_email'
             id: 'acme'
         """
-        )
+        ),
+        encoding="utf-8",
     )
     # -- Without Readme file
-    with pytest.raises(FileNotFoundError, match="Unable to locate the file README.md in"):
+    with pytest.raises(FileNotFoundError, match=r"Unable to locate the file README\.md in"):
         hg.generate_plugin_package(package_name="acme", plugin_dir=plugin_dir)
 
     readme_file = asset_dir / "README.md"
-    readme_file.write_text("")
+    readme_file.write_text("", encoding="utf-8")
 
     # -- Without changelog file
-    with pytest.raises(FileNotFoundError, match="Unable to locate the file CHANGELOG.rst in"):
+    with pytest.raises(FileNotFoundError, match=r"Unable to locate the file CHANGELOG\.rst in"):
         hg.generate_plugin_package(package_name="acme", plugin_dir=plugin_dir)
 
     changelog_file = asset_dir / "CHANGELOG.rst"
-    changelog_file.write_text("")
+    changelog_file.write_text("", encoding="utf-8")
 
-    # # -- With a invalid shared_library name on config_file
+    # -- With an invalid shared_library name in the config file
     acme_lib_name = "acme.dll" if sys.platform == "win32" else "libacme.so"
     hm_plugin_name = (
         "acme-1.0.0-win64.hmplugin" if sys.platform == "win32" else "acme-1.0.0-linux64.hmplugin"
@@ -382,9 +438,9 @@ def test_generate_plugin_package_with_missing_folders(acme_hook_specs_file, tmpd
         hg.generate_plugin_package(package_name="acme", plugin_dir=plugin_dir)
 
     acme_shared_library_file = artifacts_dir / acme_lib_name
-    acme_shared_library_file.write_text("")
+    acme_shared_library_file.write_text("", encoding="utf-8")
 
-    # The mock bellow is to avoid to have get a valid dll on this test
+    # Mocked so the test does not need a real DLL.
     from hookman.plugin_config import PluginInfo
 
     mocker.patch.object(PluginInfo, "_get_plugin_id_from_dll", return_value="")
@@ -402,8 +458,10 @@ def test_generate_plugin_package_invalid_version(
     hg.generate_plugin_template(plugin_id, plugin_id, "acme1", "acme2", tmp_path)
 
     plugin_yaml = tmp_path / "acme/assets/plugin.yaml"
-    new_content = plugin_yaml.read_text().replace("version: '1.0.0'", "version: '1'")
-    plugin_yaml.write_text(new_content)
+    new_content = plugin_yaml.read_text(encoding="utf-8").replace(
+        "version: '1.0.0'", "version: '1'"
+    )
+    plugin_yaml.write_text(new_content, encoding="utf-8")
 
     mocker.patch(
         "hookman.hookman_generator.HookManGenerator._validate_package_folder", return_value=None

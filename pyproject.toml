@@ -2,6 +2,10 @@
 line-length = 100
 
 [tool.ruff.lint]
+preview = true
+# Keeps every preview rule off unless it is selected by its exact code.
+explicit-preview-rules = true
+extend-select = ["PLW1514"]
 ignore = [
     "TRY004",  # Prefer `TypeError` exception for invalid type
     "RUF059",  # Unpacked variable `name` is never used

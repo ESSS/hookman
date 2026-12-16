@@ -30,6 +30,3 @@ jobs:
 
     - name: Run tests
       run: tox -e py
-
-    - name: Upload coverage
-      run: codecov -t  ${{secrets.CODECOV_TOKEN}} -X gcov -f coverage.xml

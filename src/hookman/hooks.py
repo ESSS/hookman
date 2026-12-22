@@ -219,11 +219,8 @@ class HookMan:
             root_dir = plugin_dir.parent
             remove_plugin = False
 
-            if (
-                version is None
-                and caption in plugin_dir.name
-                or plugin.id == caption
-                and version == plugin.version
+            if (version is None and caption in plugin_dir.name) or (
+                plugin.id == caption and version == plugin.version
             ):
                 remove_plugin = True
 
